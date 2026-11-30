@@ -1,0 +1,49 @@
+
+SUBSCRIBERS
+==================================================
+Shape: (2415, 17)
+
+Missing Values:
+subscriber_id                0
+city                         0
+plan_id                      0
+tenure_months                0
+age                         99
+payment_mode               116
+auto_renew                   0
+add_on_count                 0
+monthly_recharge_inr         0
+hours_watched_per_week       0
+hd_hours_per_week            0
+sports_hours_per_week        0
+channels_watched             0
+support_calls_90d            0
+closure_request_logged       0
+next_cycle_recharge_inr    516
+churned                      0
+dtype: int64
+
+Duplicate Rows:
+15
+
+Distinct subscriber_id:
+2400
+
+Raw city spellings:
+22
+
+Raw auto_renew spellings:
+6
+
+RECHARGES
+==================================================
+Shape: (13055, 6)
+
+Duplicate Rows:
+60
+
+Distinct recharge_id:
+12995
+
+Status spellings:
+6
