@@ -41,32 +41,174 @@ Outputs will be generated in:
 outputs/
 ```
 
-# Part A – Data Engineering and SQL
+# Part A – Data Foundation: Audit, Clean, Store and Query
 
-## Objective
+## Overview
 
-The goal of Part A was to build a clean SQLite database and perform business analysis using SQL queries.
+Part A establishes the foundation for the entire project. Raw subscriber and recharge exports contained duplicates, inconsistent spellings, invalid values and formatting issues. Data cleaning was performed in pandas before loading the cleaned tables into SQLite.
 
-## Database
+**Important:** No missing values were imputed during Part A. Missing-value treatment was intentionally deferred to the Part B machine-learning pipeline to prevent data leakage from validation or test rows.
 
-Created:
+---
+
+## 1. Environment Setup
+
+A virtual environment was created and all required packages were installed.
+
+Generated files:
 
 ```text
-data/tataplay.db
+requirements.txt
+.gitignore
 ```
 
-Tables:
+The `.gitignore` file includes:
 
 ```text
-subscribers
-plans
-recharges
-tickets
+.env
+.venv/
+__pycache__/
 ```
 
-## Data Cleaning
+The supplied files were committed without modification.
 
-Generated cleaned datasets:
+---
+
+## 2. Raw Data Audit
+
+### Subscribers Table
+
+| Metric | Value |
+|----------|------:|
+| Rows | 2415 |
+| Exact Duplicate Rows | 15 |
+| Distinct subscriber_id | 2400 |
+| Missing age | 99 |
+| Invalid age (<10 or >100) | 6 |
+| Missing payment_mode | 116 |
+| Distinct raw city spellings | 22 |
+| Distinct raw auto_renew spellings | 6 |
+| Missing next_cycle_recharge_inr | 516 |
+
+### Recharges Table
+
+| Metric | Value |
+|----------|------:|
+| Rows | 13055 |
+| Exact Duplicate Rows | 60 |
+| Distinct recharge_id | 12995 |
+| Non-numeric amount_inr values | 366 |
+| Distinct raw status spellings | 6 |
+| Subscriber IDs not found in subscribers table | 10 |
+
+---
+
+## 3. Subscriber Cleaning
+
+### Rules Applied
+
+1. Removed exact duplicate rows.
+2. Standardized city names.
+3. Standardized auto_renew values.
+4. Converted invalid age values outside 10–100 to missing values.
+5. Missing values were preserved and not imputed.
+
+### City Standardization
+
+```text
+Bangalore  → Bengaluru
+Bombay     → Mumbai
+Madras     → Chennai
+Calcutta   → Kolkata
+New Delhi  → Delhi
+Hyd        → Hyderabad
+```
+
+### Auto Renew Standardization
+
+```text
+Yes
+No
+```
+
+### Final City Distribution
+
+| City | Subscribers |
+|---------|----------:|
+| Mumbai | 524 |
+| Delhi | 436 |
+| Chennai | 391 |
+| Bengaluru | 386 |
+| Hyderabad | 262 |
+| Pune | 245 |
+| Kolkata | 156 |
+
+### Final Data Quality
+
+| Metric | Value |
+|----------|------:|
+| Rows after duplicate removal | 2400 |
+| Missing age | 104 |
+| Missing payment_mode | 114 |
+| Churned subscribers | 514 |
+| Churn rate | 21.42% |
+
+### Final Auto Renew Distribution
+
+| Auto Renew | Count |
+|------------|------:|
+| No | 1355 |
+| Yes | 1045 |
+
+---
+
+## 4. Recharge Cleaning
+
+### Rules Applied
+
+1. Removed exact duplicate rows.
+2. Removed rows referencing subscribers not present in the subscribers table.
+3. Converted all status values to lowercase.
+4. Converted amount_inr to numeric values.
+5. Rebuilt invalid amount values using the subscriber's monthly recharge amount.
+6. Parsed recharge_date into date format.
+7. Missing values were not imputed.
+
+### Changes Performed
+
+| Cleaning Action | Count |
+|-----------------|------:|
+| Duplicate rows removed | 60 |
+| Invalid subscribers removed | 10 |
+| Amounts rebuilt | 364 |
+
+### Final Recharge Status Distribution
+
+| Status | Count |
+|---------|------:|
+| success | 11442 |
+| failed | 1422 |
+| pending | 121 |
+
+### Revenue Check
+
+Total successful recharge amount:
+
+```text
+₹6,457,573
+```
+
+### Final Row Count
+
+```text
+12,985 rows
+```
+
+---
+
+## 5. Clean Data Outputs
+
+Generated files:
 
 ```text
 data/clean/subscribers.csv
@@ -74,9 +216,40 @@ data/clean/recharges.csv
 data/clean/plans.csv
 ```
 
-## SQL Analysis Results
+The plans table was copied unchanged.
+
+---
+
+## 6. SQLite Database
+
+The cleaned tables were written to:
+
+```text
+data/tataplay.db
+```
+
+using:
+
+```python
+sqlite3
+DataFrame.to_sql()
+```
+
+Tables created:
+
+```text
+subscribers
+recharges
+plans
+```
+
+---
+
+## 7. SQL Query Results
 
 ### Q1 – Revenue by Plan
+
+Successful recharge revenue was aggregated by plan.
 
 | Plan | Total Revenue | Avg Revenue | Subscribers |
 |--------|--------:|--------:|--------:|
@@ -87,32 +260,40 @@ data/clean/plans.csv
 | Basic | 782,554 | 326.61 | 493 |
 | Basic Lite | 334,329 | 224.83 | 298 |
 
-Key Insight:
+### Validation
 
-- Premium generated the highest total revenue.
-- Premium Plus generated the highest average revenue per subscriber.
+One plan result was independently verified using a pandas `groupby()` operation.
 
-### Q2 – Subscribers With No Successful Recharge
+### Key Insight
 
-| Metric | Value |
-|----------|----------:|
-| Never Successful Recharge | 76 |
+Premium generated the highest revenue while Premium Plus generated the highest average revenue per subscriber.
 
-Key Insight:
+---
 
-- 76 subscribers never completed a successful recharge and represent a potential churn-risk population.
+### Q2 – Subscribers Who Never Successfully Recharged
 
-### Q3 – Subscriber Revenue Ranking
+Result:
 
-Window functions were used to rank subscribers by total recharge value.
+```text
+76 subscribers
+```
 
-Example result:
+Additional finding:
 
-| subscriber_id | city | total_amount | rank |
-|--------------|------|-------------:|------:|
-| TP00106 | Bengaluru | 6876 | 1 |
-| TP00126 | Bengaluru | 6876 | 1 |
-| TP00552 | Bengaluru | 6876 | 1 |
+```text
+68 of the 76 subscribers
+had tenure_months = 0
+```
+
+### Why INNER JOIN Fails
+
+An INNER JOIN returns only subscribers that have at least one matching successful recharge.
+
+Therefore subscribers with no successful recharge disappear from the result and cannot be identified.
+
+---
+
+### Q3 – Ranking Within a City
 
 Window functions used:
 
@@ -122,47 +303,91 @@ DENSE_RANK()
 ROW_NUMBER()
 ```
 
-Insight:
+### Subscribers With Rank = 1
 
-- Multiple Bengaluru subscribers shared the highest recharge value of ₹6,876.
-- `RANK`, `DENSE_RANK`, and `ROW_NUMBER` demonstrate different ranking behaviors for ties.
+| City | Rank 1 Subscribers |
+|--------|------:|
+| Bengaluru | 10 |
+| Chennai | 10 |
+| Delhi | 5 |
+| Hyderabad | 5 |
+| Kolkata | 2 |
+| Mumbai | 6 |
+| Pune | 4 |
 
-### Q4 – Running Revenue Calculation
+### Kolkata Example
 
-A cumulative revenue view was created using window functions.
+| Subscriber | Total Recharge | Rank | Dense Rank | Row Number |
+|------------|---------------:|------:|-----------:|-----------:|
+| TP00074 | 6876 | 1 | 1 | 1 |
+| TP00917 | 6876 | 1 | 1 | 2 |
+| TP00143 | 6582 | 3 | 2 | 3 |
+| TP01355 | 6582 | 3 | 2 | 4 |
 
-Example:
+### Which Ranking Function Should Be Used?
+
+For identifying top spenders, `RANK()` should be used because it preserves ties. `ROW_NUMBER()` would incorrectly force a unique winner, while `DENSE_RANK()` changes the rank numbering after ties.
+
+---
+
+### Q4 – Running Revenue Total
+
+Subscriber:
+
+```text
+TP00010
+```
+
+Result:
 
 | Recharge ID | Amount | Running Total |
-|-------------|--------:|-------------:|
+|-------------|-------:|-------------:|
 | R000053 | 498 | 498 |
 | R000055 | 498 | 996 |
 | R000056 | 498 | 1494 |
 | R000057 | 498 | 1992 |
 | R000058 | 498 | 2490 |
 
+Final running total:
+
+```text
+₹2,490
+```
+
 Window function used:
 
 ```sql
 SUM(amount_inr)
 OVER (
-    ORDER BY recharge_date
+  ORDER BY recharge_date,
+           recharge_id
 )
 ```
 
-Insight:
+---
 
-- Running totals provide a cumulative revenue trend for a subscriber over time.
+## Part A Deliverables
 
-
-
-## Deliverables
+Generated:
 
 ```text
+data/clean/subscribers.csv
+data/clean/recharges.csv
+data/clean/plans.csv
 data/tataplay.db
 sql/queries.sql
-run_queries.py
-audit_results.txt
+```
+
+### Part A Validation
+
+```text
+✓ Raw tables audited
+✓ Data cleaned
+✓ Missing values preserved
+✓ SQLite database created
+✓ Four SQL queries implemented
+✓ Query results matched reference values
+✓ Clean CSV files generated
 ```
 
 # Part B – Churn Prediction You Can Trust
@@ -1412,15 +1637,6 @@ outputs/retention_briefs.jsonl
 
 ---
 
-## Limitations and Next Steps
-
-1. The project uses synthetic data and may not perfectly represent real subscriber behaviour.
-2. The mock LLM is deterministic and does not reflect production model variability.
-3. The retrieval threshold margin is narrow (approximately 0.03) and could change with different embedding implementations.
-4. The retention priority list was generated using test-set subscribers whose outcomes are already known and therefore demonstrates methodology rather than a forward-looking deployment process.
-5. The policy knowledge base currently contains only five documents and could be expanded for broader coverage.
-6. The current ticket classifier is single-label and struggles with multi-intent tickets.
-
 
 # Project Outputs
 
@@ -1438,6 +1654,9 @@ outputs/rag_eval.csv
 
 outputs/retention_briefs.jsonl
 
+outputs/ticket_classification.csv
+
+
 # Limitations and Next Steps
 
 1. This project uses synthetic data and may not fully represent real customer behaviour.
@@ -1446,8 +1665,11 @@ outputs/retention_briefs.jsonl
 
 3. The mock LLM is deterministic and does not represent production-grade model variability.
 
-4. The RAG threshold margin is small and could change slightly with different embedding implementations.
+4. The retrieval threshold margin is narrow (approximately 0.03) and could change with different embedding implementations.
 
-5. The retention priority list is based on model predictions and should be refreshed regularly in production.
+5. The retention priority list was generated using test-set subscribers whose outcomes are already known and therefore demonstrates methodology rather than a forward-looking deployment process.
 
-6. The policy knowledge base currently contains only five policy documents.
+6. The policy knowledge base currently contains only five policy documents and could be expanded for broader coverage.
+ 
+7. The current ticket classifier is single-label and struggles with multi-intent tickets.
+
