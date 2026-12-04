@@ -16,60 +16,71 @@ This project builds an end-to-end customer support and retention copilot for Tat
 
 ## Objective
 
-The goal of Part A was to build a clean analytics database for Tata Play and answer key business questions using SQL.
+The goal of Part A was to build a clean SQLite database and perform business analysis using SQL queries.
 
-## Data Preparation
+## Database
 
-The raw datasets were cleaned and standardized before loading into SQLite.
+Created:
 
-Generated files:
-
-data/clean/subscribers.csv
-
-data/clean/recharges.csv
-
-data/clean/plans.csv
-
-## SQLite Database
-
-Database created:
-
+```text
 data/tataplay.db
+```
 
 Tables:
 
-- subscribers
-- recharges
-- plans
-- tickets
+```text
+subscribers
+plans
+recharges
+tickets
+```
 
-## SQL Analytics
+## Data Cleaning
 
-The following analyses were implemented in sql/queries.sql and executed through run_queries.py:
+Generated cleaned datasets:
 
-1. Active subscribers by plan
-2. Revenue by plan
-3. Average monthly recharge amount
-4. Recharge success and failure analysis
-5. Subscriber activity summaries
+```text
+data/clean/subscribers.csv
+data/clean/recharges.csv
+data/clean/plans.csv
+```
+
+## SQL Analysis Results
+
+### Q1 – Revenue by Plan
+
+| Plan | Total Revenue | Avg Revenue | Subscribers |
+|--------|--------:|--------:|--------:|
+| Premium | 1,471,199 | 860.35 | 339 |
+| Standard | 1,323,622 | 492.60 | 559 |
+| Standard HD | 1,283,471 | 645.61 | 407 |
+| Premium Plus | 1,262,398 | 1,075.30 | 228 |
+| Basic | 782,554 | 326.61 | 493 |
+| Basic Lite | 334,329 | 224.83 | 298 |
+
+Key Insight:
+
+- Premium generated the highest total revenue.
+- Premium Plus generated the highest average revenue per subscriber.
+
+### Q2 – Subscribers With No Successful Recharge
+
+| Metric | Value |
+|----------|----------:|
+| Never Successful Recharge | 76 |
+
+Key Insight:
+
+- 76 subscribers never completed a successful recharge and represent a potential churn-risk population.
 
 ## Deliverables
 
-Generated database:
-
+```text
 data/tataplay.db
-
-Generated SQL script:
-
 sql/queries.sql
-
-Generated query runner:
-
 run_queries.py
-
-Generated audit report:
-
 audit_results.txt
+```
 
 # Part B – Churn Prediction
 
