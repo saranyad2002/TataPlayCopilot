@@ -45,4 +45,70 @@ WHERE r.subscriber_id IS NULL
 
 print(q2)
 
+print("="*60)
+print("Q3")
+print("="*60)
+
+q3 = pd.read_sql("""
+WITH totals AS (
+    SELECT
+        s.subscriber_id,
+        s.city,
+        SUM(r.amount_inr) AS total_amount
+    FROM subscribers s
+    JOIN recharges r
+      ON s.subscriber_id=r.subscriber_id
+    WHERE r.status='success'
+    GROUP BY s.subscriber_id,s.city
+)
+
+SELECT
+    subscriber_id,
+    city,
+    total_amount,
+    RANK() OVER(
+        PARTITION BY city
+        ORDER BY total_amount DESC
+    ) AS rnk,
+
+    DENSE_RANK() OVER(
+        PARTITION BY city
+        ORDER BY total_amount DESC
+    ) AS dense_rnk,
+
+    ROW_NUMBER() OVER(
+        PARTITION BY city
+        ORDER BY total_amount DESC,
+                 subscriber_id
+    ) AS row_num
+FROM totals
+""", conn)
+
+print(q3)
+
+print("="*60)
+print("Q4")
+print("="*60)
+
+q4 = pd.read_sql("""
+SELECT
+    recharge_id,
+    recharge_date,
+    amount_inr,
+
+    SUM(amount_inr) OVER(
+        ORDER BY recharge_date,
+                 recharge_id
+    ) AS running_total
+
+FROM recharges
+WHERE subscriber_id='TP00010'
+AND status='success'
+ORDER BY recharge_date,recharge_id;
+""", conn)
+
+print(q4)
+
+
+
 conn.close()

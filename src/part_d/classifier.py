@@ -240,3 +240,16 @@ print(
         2
     )
 )
+output = pd.DataFrame({
+    "ticket_id": tickets["ticket_id"],
+    "true_category": tickets["true_category"],
+    "zero_shot": predictions,
+    "few_shot": few_predictions
+})
+
+output.to_csv(
+    "../../outputs/ticket_classification.csv",
+    index=False
+)
+
+print("ticket_classification.csv created")
